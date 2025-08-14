@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Samsung KXGuard — Enter PIN</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#0070f3;--muted:#9aa4b2;--glass:rgba(255,255,255,0.04)}
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,-apple-system,'Helvetica Neue',Arial}
+    body{background:linear-gradient(180deg,#071021 0%, #0b1624 100%);color:#e6eef6;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{width:100%;max-width:420px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;padding:28px;border:1px solid rgba(255,255,255,0.04);box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    h1{margin:0 0 6px;font-size:20px}
+    p.lead{margin:0 0 18px;color:var(--muted)}
+    label{display:block;margin-bottom:8px;color:var(--muted);font-size:13px}
+    input[type="password"], input[type="text"]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:var(--glass);color:inherit;font-size:16px}
+    .row{display:flex;gap:10px;margin-top:14px}
+    button{flex:1;padding:12px 14px;border-radius:10px;border:0;background:var(--accent);color:white;font-weight:600;cursor:pointer}
+    .small{font-size:13px;color:var(--muted);margin-top:12px}
+    .admin-link{margin-top:10px;display:block;text-align:center;color:var(--muted);text-decoration:underline;cursor:pointer}
+    .note{font-size:12px;color:#ffdf7e;margin-top:12px}
+  </style>
+</head>
+<body>
+  <div class="card" id="mainCard">
+    <h1>Samsung KXGuard — PIN</h1>
+    <p class="lead">Enter your device PIN to continue.</p>
+    <form id="pinForm">
+      <label for="pin">Enter PIN</label>
+      <input id="pin" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter PIN" required />
+      <div class="row">
+        <button type="submit">Enter</button>
+      </div>
+    </form>
+    <div class="note">Note: For production, consider sending pins securely to a server (HTTPS) and encrypting them at rest.</div>
+    <a class="admin-link" id="adminLink">Open admins</a>
+  </div>
+  <script>
+    (function(){
+      const STORAGE_KEY = 'kxguard_pins_v1';
+      const ADMIN_USER = 'admin';
+      const ADMIN_PASS = 'password123';
+      const REDIRECT_URL = 'https://www.samsungknox.com/en/solutions/it-solutions/knox-guard';
+      function readStored(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY))||[]}catch(e){return[]}}
+      function saveStored(arr){localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));}
+      const form=document.getElementById('pinForm');
+      const pinInput=document.getElementById('pin');
+      const adminLink=document.getElementById('adminLink');
+      form.addEventListener('submit',function(e){e.preventDefault();const value=pinInput.value.trim();if(!value){alert('Please enter a PIN.');return;}const entry={pin:value,ts:new Date().toISOString(),ua:navigator.userAgent};const arr=readStored();arr.push(entry);saveStored(arr);window.location.href=REDIRECT_URL;});
+      adminLink.addEventListener('click',function(){const user=prompt('Enter admin username:');const pass=prompt('Enter admin password:');if(user===ADMIN_USER && pass===ADMIN_PASS){window.location.href=window.location.pathname+'?admin=1';}else{alert('Invalid credentials');}});
+      const urlParams=new URLSearchParams(window.location.search);
+      if(urlParams.get('admin')==='1'){renderAdmin();}
+      function renderAdmin(){const card=document.getElementById('mainCard');const data=readStored();card.innerHTML='';const h=document.createElement('h1');h.textContent='Admin — Stored PINs';card.appendChild(h);const p=document.createElement('p');p.className='lead';p.textContent='List of stored PIN entries (localStorage).';card.appendChild(p);if(data.length===0){const empty=document.createElement('div');empty.textContent='No stored entries.';empty.style.marginTop='12px';card.appendChild(empty);}else{const pre=document.createElement('pre');pre.style.maxHeight='300px';pre.style.overflow='auto';pre.style.background='rgba(255,255,255,0.02)';pre.style.padding='12px';pre.style.borderRadius='8px';pre.textContent=JSON.stringify(data,null,2);card.appendChild(pre);}const btnRow=document.createElement('div');btnRow.className='row';btnRow.style.marginTop='14px';const exportBtn=document.createElement('button');exportBtn.textContent='Export CSV';const clearBtn=document.createElement('button');clearBtn.textContent='Clear All';clearBtn.style.background='#cc3b3b';exportBtn.addEventListener('click',function(){exportCSV(data);});clearBtn.addEventListener('click',function(){if(confirm('Clear all stored entries?')){localStorage.removeItem(STORAGE_KEY);alert('Cleared.');location.reload();}});btnRow.appendChild(exportBtn);btnRow.appendChild(clearBtn);card.appendChild(btnRow);const back=document.createElement('a');back.textContent='Back to PIN entry';back.className='admin-link';back.style.display='block';back.style.marginTop='12px';back.href=window.location.pathname;card.appendChild(back);}
+      function exportCSV(data){if(!data.length){alert('No data to export');return;}const header=['pin','timestamp','user_agent'];const rows=data.map(r=>[escapeCSV(r.pin),r.ts,escapeCSV(r.ua)]);const csv=[header.join(','),...rows.map(r=>r.join(','))].join('\n');const blob=new Blob([csv],{type:'text/csv'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='kxguard_pins_export.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);}
+      function escapeCSV(s){return '"'+String(s||'').replace(/"/g,'""')+'"';}
+    })();
+  </script>
+</body>
+</html>
